@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MAZE MIND — Knowledge-Based Intelligent Maze Solver</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="top-bar">
+      <div class="brand">
+        <div class="brand-badge">AI</div>
+        <div>
+          <h1>MAZE MIND</h1>
+          <p class="subtitle">Model &amp; Knowledge-Based Intelligent Maze Solver (BFS + IF–THEN Inference)</p>
+        </div>
+      </div>
+
+      <nav class="main-nav" aria-label="Main Menu">
+        <button id="navScenarios" class="nav-btn active" data-mode="scenarios">Existing Scenarios</button>
+        <button id="navRandom" class="nav-btn" data-mode="random">Random Maze</button>
+        <button id="navEditor" class="nav-btn" data-mode="editor">Custom Maze Editor</button>
+      </nav>
+
+      <div class="top-controls">
+        <label class="control-group">
+          <span>Map View</span>
+          <select id="viewModeSelect">
+            <option value="split">Split (Knowledge + Actual)</option>
+            <option value="knowledge">Agent Knowledge Map Only</option>
+            <option value="actual">Actual Environment Only</option>
+          </select>
+        </label>
+      </div>
+    </header>
+
+    <!-- Mode Sub-bar: Scenarios -->
+    <section id="barScenarios" class="mode-bar card">
+      <div class="mode-bar-row">
+        <label class="inline-field">
+          <span>Select Scenario:</span>
+          <select id="scenarioSelect">
+            <option value="classic">1. Classic Labyrinth (11x11)</option>
+            <option value="key_door">2. Key &amp; Locked Door (9x9)</option>
+            <option value="dead_end">3. Dead End &amp; Alternate Route (9x9)</option>
+            <option value="complex_15">4. Multi-Lock Vault (15x15)</option>
+          </select>
+        </label>
+        <span id="scenarioDesc" class="scenario-desc"></span>
+      </div>
+    </section>
+
+    <!-- Mode Sub-bar: Random Maze Generator -->
+    <section id="barRandom" class="mode-bar card hidden">
+      <div class="mode-bar-row">
+        <label class="inline-field">
+          <span>Dimensions:</span>
+          <select id="genSizeSelect">
+            <option value="11">11 x 11</option>
+            <option value="15" selected>15 x 15</option>
+            <option value="19">19 x 19</option>
+            <option value="21">21 x 21</option>
+          </select>
+        </label>
+
+        <label class="inline-field">
+          <span>Difficulty:</span>
+          <select id="genDiffSelect">
+            <option value="easy">Easy</option>
+            <option value="medium" selected>Medium</option>
+            <option value="hard">Hard</option>
+          </select>
+        </label>
+
+        <label class="inline-field">
+          <span>Seed:</span>
+          <input id="genSeedInput" type="text" placeholder="Auto / enter seed" />
+        </label>
+
+        <div class="button-group">
+          <button id="btnGenerate" class="btn btn-accent">🎲 Generate New Maze</button>
+          <button id="btnRandomStartAI" class="btn btn-primary">▶ Start AI</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Custom Maze Editor View -->
+    <section id="editorView" class="editor-view hidden">
+      <div class="editor-layout">
+        <div class="card editor-palette-card">
+          <div class="card-header">
+            <h2>Tile Palette</h2>
+          </div>
+          <div id="editorPalette" class="palette-grid"></div>
+
+          <div class="editor-actions">
+            <h3>Editing Controls</h3>
+            <div class="button-group wrap">
+              <button id="btnEdUndo" class="btn btn-secondary">↶ Undo</button>
+              <button id="btnEdRedo" class="btn btn-secondary">↷ Redo</button>
+              <button id="btnEdClear" class="btn btn-danger">🗑 Clear</button>
+            </div>
+
+            <label class="inline-field full-width">
+              <span>Grid Size:</span>
+              <select id="edSizeSelect">
+                <option value="11">11 x 11</option>
+                <option value="15">15 x 15</option>
+                <option value="19">19 x 19</option>
+                <option value="21">21 x 21</option>
+              </select>
+            </label>
+
+            <h3>Persistence (JSON)</h3>
+            <div class="persistence-row">
+              <input id="edSaveName" type="text" placeholder="Maze name..." value="My Custom Maze" />
+              <button id="btnEdSave" class="btn btn-secondary">💾 Save</button>
+            </div>
+            <div class="persistence-row">
+              <select id="edLoadSelect">
+                <option value="">-- Load saved maze --</option>
+              </select>
+              <button id="btnEdLoad" class="btn btn-secondary">📂 Load</button>
+            </div>
+            <div class="button-group wrap">
+              <button id="btnEdExport" class="btn btn-secondary">⬇ Export JSON</button>
+              <label class="btn btn-secondary file-btn">
+                ⬆ Import JSON
+                <input id="edImportInput" type="file" accept=".json,application/json" hidden />
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <div class="card editor-canvas-card">
+          <div class="card-header">
+            <h2>Custom Maze Grid <small class="muted-inline">(Click or drag to paint)</small></h2>
+            <button id="btnEdTestAI" class="btn btn-primary">🚀 Test with AI</button>
+          </div>
+          <div id="editorValidationBox" class="validation-box"></div>
+          <div class="editor-grid-container">
+            <div id="editorGrid" class="maze-grid editor-grid"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Main AI Dashboard -->
+    <main id="dashboardView" class="dashboard">
+      <section class="left-column">
+        <div class="card viz-card">
+          <div class="card-header">
+            <div class="header-left-group">
+              <h2>Maze Visualization</h2>
+              <button id="btnBackToEditor" class="btn btn-secondary btn-sm hidden">← Back to Editor</button>
+            </div>
+            <span id="statusBadge" class="status-badge status-ready">READY</span>
+          </div>
+
+          <div id="completionBanner" class="completion-banner hidden"></div>
+
+          <div id="mapsContainer" class="maps-container view-split">
+            <div id="knowledgeMapPanel" class="map-panel">
+              <div class="map-title">
+                <span>Agent Knowledge Map</span>
+                <small>Internal representation (starts unknown)</small>
+              </div>
+              <div id="knowledgeGridWrapper" class="grid-wrapper">
+                <div id="knowledgeGrid" class="maze-grid"></div>
+                <div id="knowledgeAgent" class="agent-token" title="Agent">🤖</div>
+              </div>
+            </div>
+
+            <div id="actualMapPanel" class="map-panel">
+              <div class="map-title">
+                <span>Actual Environment Map</span>
+                <small>Ground truth (hidden from agent)</small>
+              </div>
+              <div id="actualGridWrapper" class="grid-wrapper">
+                <div id="actualGrid" class="maze-grid"></div>
+                <div id="actualAgent" class="agent-token" title="Agent">🤖</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="plan-banner">
+            <span class="plan-label">Current Plan:</span>
+            <span id="planExplanation">Initializing...</span>
+          </div>
+
+          <div class="legend">
+            <div class="legend-item"><span class="swatch swatch-unknown"></span>Unknown</div>
+            <div class="legend-item"><span class="swatch swatch-wall"></span>Wall</div>
+            <div class="legend-item"><span class="swatch swatch-empty"></span>Explored</div>
+            <div class="legend-item"><span class="swatch swatch-visited"></span>Visited</div>
+            <div class="legend-item"><span class="swatch swatch-frontier"></span>Frontier</div>
+            <div class="legend-item"><span class="swatch swatch-planned"></span>Planned</div>
+            <div class="legend-item"><span class="swatch swatch-key">🔑</span>Key</div>
+            <div class="legend-item"><span class="swatch swatch-locked">🔒</span>Locked Door</div>
+            <div class="legend-item"><span class="swatch swatch-open">🔓</span>Open Door</div>
+            <div class="legend-item"><span class="swatch swatch-switch">⚡</span>Switch</div>
+            <div class="legend-item"><span class="swatch swatch-barrier">🚧</span>Barrier</div>
+            <div class="legend-item"><span class="swatch swatch-tp">🌀</span>Teleporter</div>
+            <div class="legend-item"><span class="swatch swatch-potential-hazard">⚠</span>Suspect Hazard</div>
+            <div class="legend-item"><span class="swatch swatch-hazard">☠</span>Hazard</div>
+            <div class="legend-item"><span class="swatch swatch-exit">🚩</span>Exit</div>
+            <div class="legend-item"><span class="swatch swatch-agent">🤖</span>Agent</div>
+          </div>
+        </div>
+
+        <div class="card controls-card">
+          <div class="card-header">
+            <h2>AI Control Panel</h2>
+          </div>
+          <div class="controls-row">
+            <div class="button-group">
+              <button id="btnStart" class="btn btn-primary">▶ Start</button>
+              <button id="btnPause" class="btn btn-secondary" disabled>⏸ Pause</button>
+              <button id="btnStep" class="btn btn-accent">⏭ Step</button>
+              <button id="btnReset" class="btn btn-danger">↺ Reset</button>
+            </div>
+            <div class="speed-control">
+              <label for="speedSlider">Speed: <strong id="speedValue">180 ms</strong></label>
+              <input id="speedSlider" type="range" min="30" max="800" step="10" value="180" />
+            </div>
+          </div>
+        </div>
+
+        <div class="card log-card">
+          <div class="card-header">
+            <h2>Inference &amp; Reasoning Log</h2>
+            <span id="logCount" class="muted-count">0 entries</span>
+          </div>
+          <div id="reasoningLog" class="reasoning-log"></div>
+        </div>
+      </section>
+
+      <aside class="right-column">
+        <div class="card stats-card">
+          <div class="card-header">
+            <h2>Statistics</h2>
+          </div>
+          <div class="stats-grid">
+            <div class="stat-box">
+              <span class="stat-label">Moves</span>
+              <span id="statMoves" class="stat-value">0</span>
+            </div>
+            <div class="stat-box">
+              <span class="stat-label">Cells Explored</span>
+              <span id="statExplored" class="stat-value">0 / 0</span>
+            </div>
+            <div class="stat-box">
+              <span class="stat-label">Rules Triggered</span>
+              <span id="statRules" class="stat-value">0</span>
+            </div>
+            <div class="stat-box">
+              <span class="stat-label">Revisited Cells</span>
+              <span id="statRevisited" class="stat-value">0</span>
+            </div>
+            <div class="stat-box">
+              <span class="stat-label">Position</span>
+              <span id="statPosition" class="stat-value">(0, 0)</span>
+            </div>
+            <div class="stat-box">
+              <span class="stat-label">Hazard Hits</span>
+              <span id="statHazardHits" class="stat-value">0</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="card kb-card">
+          <div class="card-header">
+            <h2>Knowledge Base</h2>
+          </div>
+          <div class="kb-details">
+            <div class="kb-row">
+              <span class="kb-key">Inventory</span>
+              <span id="kbInventory" class="kb-val badge-empty">Empty</span>
+            </div>
+            <div class="kb-row">
+              <span class="kb-key">Discovered Exit</span>
+              <span id="kbExitPos" class="kb-val">Unknown</span>
+            </div>
+            <div class="kb-row">
+              <span class="kb-key">Door States</span>
+              <span id="kbDoorsSummary" class="kb-val">None</span>
+            </div>
+            <div class="kb-row">
+              <span class="kb-key">Switch ↔ Barrier</span>
+              <span id="kbSwitchLinks" class="kb-val">None</span>
+            </div>
+            <div class="kb-row">
+              <span class="kb-key">Teleporter Links</span>
+              <span id="kbTeleporters" class="kb-val">None</span>
+            </div>
+            <div class="kb-row">
+              <span class="kb-key">Hazards (Conf / Susp)</span>
+              <span id="kbHazards" class="kb-val">0 / 0</span>
+            </div>
+            <div class="kb-row">
+              <span class="kb-key">Walls / Empty / Frontiers</span>
+              <span id="kbCounts" class="kb-val">0 / 0 / 0</span>
+            </div>
+          </div>
+
+          <div class="kb-subsection">
+            <h3>Visited Locations (<span id="kbVisitedCount">0</span>)</h3>
+            <div id="kbVisitedList" class="coord-chips"></div>
+          </div>
+
+          <div class="kb-subsection">
+            <h3>Discovered Walls</h3>
+            <div id="kbWallsList" class="coord-chips"></div>
+          </div>
+        </div>
+
+        <div class="card rules-card">
+          <div class="card-header">
+            <h2>Inference Rules (IF–THEN)</h2>
+          </div>
+          <div id="rulesList" class="rules-list"></div>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <script defer src="js/maze.js"></script>
+  <script defer src="js/validator.js"></script>
+  <script defer src="js/generator.js"></script>
+  <script defer src="js/environment.js"></script>
+  <script defer src="js/perception.js"></script>
+  <script defer src="js/knowledgeBase.js"></script>
+  <script defer src="js/inferenceEngine.js"></script>
+  <script defer src="js/planner.js"></script>
+  <script defer src="js/agent.js"></script>
+  <script defer src="js/editor.js"></script>
+  <script defer src="js/renderer.js"></script>
+  <script defer src="js/main.js"></script>
+</body>
+</html>
